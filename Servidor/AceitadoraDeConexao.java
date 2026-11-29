@@ -1,10 +1,14 @@
 import java.net.*;
 import java.util.*;
+import java.io.IOException;
+import java.net.ServerSocket;
 
 public class AceitadoraDeConexao extends Thread
 {
     private ServerSocket        pedido;
     private ArrayList<Parceiro> usuarios;
+    private volatile boolean ativa = true;
+    private SupervisoraDeConexao supervisoraAtiva;
 
     public AceitadoraDeConexao(String porta, ArrayList<Parceiro> usuarios) throws Exception
     {
@@ -17,7 +21,7 @@ public class AceitadoraDeConexao extends Thread
         }
         catch (Exception  erro)
         {
-            throw new Exception ("Porta invalida");
+            throw new Exception ("Porta invalida", erro);
         }
 
         if (usuarios==null)
@@ -26,37 +30,89 @@ public class AceitadoraDeConexao extends Thread
         this.usuarios = usuarios;
     }
 
-    public void run ()
+    public void run()
     {
-        for(;;)
+        while (this.ativa)
         {
             Socket conexao=null;
             try
             {
                 conexao = this.pedido.accept();
-            }
-            catch (Exception erro)
-            {
-                continue;
-            }
+                SupervisoraDeConexao supervisora = new SupervisoraDeConexao(conexao, this.usuarios);
 
-            SupervisoraDeConexao supervisoraDeConexao=null;
-            try
-            {
-                supervisoraDeConexao = new SupervisoraDeConexao (conexao, usuarios);
+                synchronized (this)
+                {
+                    if (!this.ativa)
+                    {
+                        fechar(conexao);
+                        break;
+                    }
+
+                    this.supervisoraAtiva = supervisora;
+                    supervisora.start();
+                }
+
+                supervisora.join();
             }
-            catch (Exception erro)
+            catch (InterruptedException erro)
             {
+                Thread.currentThread().interrupt();
                 try
                 {
-                    if (conexao != null)
-                        conexao.close();
+                    encerrar();
                 }
-                catch (Exception fechamento)
-                {}
-                continue;
+                catch (IOException fechamento)
+                {
+                    System.err.println("Erro ao encerrar aceitadora: " +
+                        fechamento);
+                }
+                break;
             }
-            supervisoraDeConexao.start();
+            catch (Exception erro)
+            {
+                if (this.ativa)
+                    System.err.println("Erro ao atender conexao: " + erro);
+                fechar(conexao);
+            }
+            finally
+            {
+                synchronized (this)
+                {
+                    this.supervisoraAtiva = null;
+                }
+            }
+        }
+    }
+
+    private static void fechar(Socket conexao)
+    {
+        if (conexao == null)
+            return;
+
+        try
+        {
+            conexao.close();
+        }
+        catch (IOException erro)
+        {
+            System.err.println("Erro ao fechar conexao: " + erro);
+        }
+    }
+
+    public void encerrar() throws IOException
+    {
+        synchronized (this)
+        {
+            this.ativa = false;
+            try
+            {
+                this.pedido.close();
+            }
+            finally
+            {
+                if (this.supervisoraAtiva != null)
+                    this.supervisoraAtiva.encerrar();
+            }
         }
     }
 }

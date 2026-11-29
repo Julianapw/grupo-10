@@ -1,3 +1,6 @@
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.net.Socket;
 import java.util.Random;
 
 public class ClienteDistribuido
@@ -66,11 +69,12 @@ public class ClienteDistribuido
 
             System.out.println();
             System.out.println("Vetor preparado: " + vetor.length + " elemento(s).");
+            int[] capacidades = consultarCapacidades(servidores);
             int qtdServidores = Math.min(vetor.length, servidores.length);
             System.out.println("Distribuindo entre " + qtdServidores + " servidor(es).");
 
             long inicio = System.currentTimeMillis();
-            byte[][] partes = distribuir(vetor, servidores);
+            byte[][] partes = distribuir(vetor, servidores, capacidades);
             vetor = null;
 
             Fase2 fase2 = new Fase2(partes);
@@ -129,19 +133,97 @@ public class ClienteDistribuido
         return servidores;
     }
 
-    private static byte[][] distribuir(byte[] vetor, EnderecoServidor[] servidores) throws InterruptedException, Exception
+    private static int[] consultarCapacidades(EnderecoServidor[] servidores) throws Exception
+    {
+        int[] capacidades = new int[servidores.length];
+        for (int i = 0; i < servidores.length; i++)
+        {
+            EnderecoServidor servidor = servidores[i];
+            Socket conexao = null;
+            Parceiro parceiro = null;
+            try
+            {
+                conexao = new Socket(servidor.host, servidor.porta);
+                ObjectOutputStream transmissor =
+                    new ObjectOutputStream(conexao.getOutputStream());
+                ObjectInputStream receptor =
+                    new ObjectInputStream(conexao.getInputStream());
+                parceiro = new Parceiro(conexao, receptor, transmissor);
+                parceiro.receba(new PedidoDeCapacidade());
+                Comunicado resposta = parceiro.envie();
+                if (!(resposta instanceof ResultadoDeCapacidade))
+                    throw new Exception("Resposta de capacidade inesperada.");
+                capacidades[i] =
+                    ((ResultadoDeCapacidade) resposta).getQtdProcessadores();
+                if (capacidades[i] <= 0)
+                    throw new Exception("Capacidade invalida.");
+                System.out.println("Servidor " + servidor.host + ":" +
+                    servidor.porta + " possui " + capacidades[i] +
+                    " processador(es).");
+            }
+            catch (Exception erro)
+            {
+                throw new Exception(
+                    "Falha ao consultar " + servidor.host + ":" + servidor.porta +
+                    ": " + erro.getMessage());
+            }
+            finally
+            {
+                if (parceiro != null)
+                {
+                    try
+                    {
+                        parceiro.receba(new PedidoParaSair());
+                        parceiro.adeus();
+                    }
+                    catch (Exception erro)
+                    {}
+                }
+                else if (conexao != null)
+                {
+                    try
+                    {
+                        conexao.close();
+                    }
+                    catch (Exception erro)
+                    {}
+                }
+            }
+        }
+        return capacidades;
+    }
+
+    private static byte[][] distribuir(byte[] vetor, EnderecoServidor[] servidores,
+                                       int[] capacidades) throws InterruptedException, Exception
     {
         int qtdServidoresUsados = Math.min(vetor.length, servidores.length);
         byte[][] partes = new byte[qtdServidoresUsados][];
         ConversaComServidor[] conversas =
             new ConversaComServidor[qtdServidoresUsados];
-        int tamanhoBase = vetor.length / qtdServidoresUsados;
-        int resto = vetor.length % qtdServidoresUsados;
+        int capacidadeTotal = 0;
+        for (int i = 0; i < qtdServidoresUsados; i++)
+            capacidadeTotal += capacidades[i];
+
         int inicio = 0;
 
         for (int i = 0; i < qtdServidoresUsados; i++)
         {
-            int tamanhoParte = tamanhoBase + (i < resto ? 1 : 0);
+            int tamanhoParte;
+            if (i == qtdServidoresUsados - 1)
+            {
+                tamanhoParte = vetor.length - inicio;
+            }
+            else
+            {
+                tamanhoParte = (int)(((long)vetor.length * capacidades[i]) /
+                                     capacidadeTotal);
+                if (tamanhoParte < 1)
+                    tamanhoParte = 1;
+                if (vetor.length - inicio - tamanhoParte <
+                    (qtdServidoresUsados - i - 1))
+                    tamanhoParte = vetor.length - inicio -
+                                   (qtdServidoresUsados - i - 1);
+            }
             byte[] fatia = new byte[tamanhoParte];
             System.arraycopy(vetor, inicio, fatia, 0, tamanhoParte);
             conversas[i] = new ConversaComServidor(

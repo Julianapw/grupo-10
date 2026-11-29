@@ -35,6 +35,10 @@ public class ConversaComServidor extends Thread
             servidor.receba(new PedidoDeOrdenacao(this.vetor));
             Comunicado comunicado = servidor.envie();
 
+            if (!(comunicado instanceof OrdenacaoPronta))
+                throw new Exception("Resposta de ordenacao inesperada.");
+
+            comunicado = servidor.envie();
             if (comunicado instanceof Resultado)
             {
                 byte[] vetorRecebido =
