@@ -172,3 +172,51 @@ Depois dos testes, digite o comando abaixo em cada terminal servidor:
 ```text
 DESATIVAR
 ```
+
+## Relatorio comparativo: versao em aula x versao final
+
+A versao em aula da Parte 2 ja continha uma base para atender ao enunciado, mas o fluxo distribuido ainda nao estava concluido.
+
+### O que ja havia sido implementado na versao inicial
+
+- **Adaptacao da atividade 1 para o modelo cliente-servidor:** o projeto passou a usar `ClienteDistribuido` como principal programa do cliente. O cliente solicita o tamanho do vetor e permite preenchimento manual ou aleatorio, conforme a especificacao.
+- **Divisao inicial do vetor:** o vetor era dividido em partes e enviado aos servidores informados na linha de comando.
+- **Thread de conversacao com cada servidor:** a versao inicial criava uma instancia de `ConversaComServidor` para cada servidor, iniciava todas as conversacoes em paralelo e aguardava a conclusao com `join()`.
+- **Proposta de protocolo de pedido de ordenacao:** a classe `PedidoDeOrdenacao` transportava a parte do vetor enviada ao servidor, enquanto a classe `Resultado` transportava o vetor recebido de volta.
+- **Estrutura do servidor:** existiam `ServidorDistribuido`, `AceitadoraDeConexao`, `SupervisoraDeConexao` e as classes de comunicacao necessarias para aceitar conexoes TCP.
+- **Aceitacao de conexoes:** `AceitadoraDeConexao` recebia a conexao e a encaminhava para uma `SupervisoraDeConexao`, criando a separacao entre a thread aceitadora e as threads de atendimento.
+- **Mergeamento no cliente:** a versao inicial ja usava `Fase2` para juntar no cliente as partes ordenadas devolvidas pelos servidores.
+- **Opcoes de exibicao:** o cliente mantinha as opcoes de imprimir todo o vetor, imprimir apenas um intervalo ou nao exibir o resultado.
+
+### O que faltou concluir na versao inicial
+
+Na versao em aula, a distribuicao considerava apenas a quantidade de servidores. O enunciado exige que os vetores sejam distribuidos proporcionalmente aos processadores de cada maquina, portanto a versao inicial ainda nao realizava essa distribuicao correta.
+
+- **Supervisora sem comportamento implementado:** a classe `SupervisoraDeConexao` continha apenas um bloco pendente de implementacao. Ela nao recebia pedidos, nao chamava o algoritmo de ordenacao e nao devolvia resultados ao cliente.
+- **Servidor nao consultava nem informava sua capacidade:** nao existiam `PedidoDeCapacidade` e `ResultadoDeCapacidade`. O cliente nao podia descobrir quantos processadores havia em cada servidor.
+- **Aceitadora sem encerramento controlado:** a versao inicial aceitava conexoes em um loop infinito e nao possuia o comando `DESATIVAR` nem o fechamento seguro da aceitadora e das supervisoras.
+- **Ciclo de mensagens incompleto:** `ConversaComServidor` nao guardava nem informava a causa da falha e nao tinha uma confirmacao completa do protocolo. Uma resposta do servidor nao era validada adequadamente.
+- **Ausencia de confirmacoes de ordenacao e mergeamento:** nao existiam `OrdenacaoPronta` e `MergeamentoPronto`, que permitem ao cliente identificar cada etapa concluida antes do recebimento do vetor.
+- **Ausencia do suporte a mergeamento no servidor:** nao havia `PedidoDeMergeamento`. A versao inicial nao atendia ao pedido 1.d do enunciado, que permite ao servidor receber dois vetores ordenados e combinar a parte nova com a parte existente.
+- **Distribuicao uniforme em vez de proporcional:** o codigo inicial dividia o vetor pelo numero de servidores. Ele nao considerava a capacidade de processadores de cada maquina.
+- **Uso incorreto dos servidores excedentes:** se o vetor tivesse menos elementos que a quantidade de servidores, a versao inicial podia criar partes vazias. Nao garantia que fossem usados apenas `N` servidores para um vetor de `N` elementos.
+- **Validacao incompleta dos resultados:** o cliente nao verificava o tamanho, a ordem nem a integridade dos vetores devolvidos pelos servidores.
+- **Tratamento de erros incompleto:** falhas de endereco, porta, conexao, resposta inesperada e interrupcao nao eram todas registradas e informadas de forma clara.
+
+### O que foi incluido na versao final
+
+- **Protocolo de comunicacao completo:** a `SupervisoraDeConexao` passou a reconhecer pedidos de capacidade, ordenacao, mergeamento e encerramento.
+- **Consulta da capacidade dos servidores:** o cliente envia `PedidoDeCapacidade`, recebe `ResultadoDeCapacidade` e identifica a quantidade de processadores disponiveis em cada maquina.
+- **Distribuicao proporcional:** o vetor passou a ser dividido de acordo com a capacidade de cada servidor.
+- **Aproveitamento correto da quantidade de servidores:** a versao final utiliza no maximo um servidor por elemento e impede a criacao de partes vazias.
+- **Sequencia de mensagens confirmada:** foram criadas as classes `OrdenacaoPronta` e `MergeamentoPronto`, seguidas pelo envio do `Resultado`.
+- **Pedido de mergeamento no servidor:** foram adicionados `PedidoDeMergeamento` e o tratamento correspondente na supervisora. O servidor valida os dois vetores, realiza o mergeamento e devolve o vetor combinado.
+- **Ordenacao local paralela em cada servidor:** a supervisora usa `Fase1` e `Fase2` com uma quantidade de threads limitada pelos processadores da maquina e pelo tamanho da parte recebida.
+- **Validacao dos vetores recebidos:** o cliente verifica se os resultados nao sao nulos, possuem o tamanho enviado e estao ordenados antes de realizar o mergeamento final.
+- **Informacoes de execucao:** o cliente mostra a capacidade de cada servidor, a quantidade utilizada, o tempo total e se o vetor final esta corretamente ordenado.
+- **Encerramento por comando:** o servidor agora aceita o comando `DESATIVAR`, fecha a aceitadora e encerra as conexoes supervisionadas.
+- **Fechamento seguro de sockets:** a aceitadora e a supervisora controlam o fechamento das conexoes, removem parceiros da lista e tratam erros e interrupcoes.
+- **Melhor rastreamento de falhas:** a classe `ConversaComServidor` guarda o endereco e a mensagem de erro de cada servidor, permitindo identificar a maquina que falhou.
+- **Ajustes no cliente e no servidor:** foram corrigidas mensagens de uso, limites de porta, memoria insuficiente, respostas inesperadas, interrupcoes e estado da solicitacao.
+- **Separacao de arquivos compilados:** os diretorios `out-cliente` e `out-servidor` separam os resultados da compilacao para facilitar a execucao distribuida.
+- **Instrucoes completas de execucao:** o README final documenta compilacao, descoberta de IP, liberacao da porta no firewall, teste da rede, inicializacao dos servidores, execucao do cliente e encerramento.
