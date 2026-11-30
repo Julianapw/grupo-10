@@ -197,7 +197,6 @@ Na versao em aula, a distribuicao considerava apenas a quantidade de servidores.
 - **Aceitadora sem encerramento controlado:** a versao inicial aceitava conexoes em um loop infinito e nao possuia o comando `DESATIVAR` nem o fechamento seguro da aceitadora e das supervisoras.
 - **Ciclo de mensagens incompleto:** `ConversaComServidor` nao guardava nem informava a causa da falha e nao tinha uma confirmacao completa do protocolo. Uma resposta do servidor nao era validada adequadamente.
 - **Ausencia de confirmacoes de ordenacao e mergeamento:** nao existiam `OrdenacaoPronta` e `MergeamentoPronto`, que permitem ao cliente identificar cada etapa concluida antes do recebimento do vetor.
-- **Ausencia do suporte a mergeamento no servidor:** nao havia `PedidoDeMergeamento`. A versao inicial nao atendia ao pedido 1.d do enunciado, que permite ao servidor receber dois vetores ordenados e combinar a parte nova com a parte existente.
 - **Distribuicao uniforme em vez de proporcional:** o codigo inicial dividia o vetor pelo numero de servidores. Ele nao considerava a capacidade de processadores de cada maquina.
 - **Uso incorreto dos servidores excedentes:** se o vetor tivesse menos elementos que a quantidade de servidores, a versao inicial podia criar partes vazias. Nao garantia que fossem usados apenas `N` servidores para um vetor de `N` elementos.
 - **Validacao incompleta dos resultados:** o cliente nao verificava o tamanho, a ordem nem a integridade dos vetores devolvidos pelos servidores.
@@ -215,7 +214,7 @@ Na versao em aula, a distribuicao considerava apenas a quantidade de servidores.
 - **Validacao dos vetores recebidos:** o cliente verifica se os resultados nao sao nulos, possuem o tamanho enviado e estao ordenados antes de realizar o mergeamento final.
 - **Informacoes de execucao:** o cliente mostra a capacidade de cada servidor, a quantidade utilizada, o tempo total e se o vetor final esta corretamente ordenado.
 - **Encerramento por comando:** o servidor agora aceita o comando `DESATIVAR`, fecha a aceitadora e encerra as conexoes supervisionadas.
-- **Fechamento seguro de sockets:** a aceitadora e a supervisora controlam o fechamento das conexoes, removem parceiros da lista e tratam erros e interrupcoes.
+- **Fechamento seguro:** a aceitadora e a supervisora controlam o fechamento das conexoes, removem parceiros da lista e tratam erros e interrupcoes.
 - **Melhor rastreamento de falhas:** a classe `ConversaComServidor` guarda o endereco e a mensagem de erro de cada servidor, permitindo identificar a maquina que falhou.
 - **Ajustes no cliente e no servidor:** foram corrigidas mensagens de uso, limites de porta, memoria insuficiente, respostas inesperadas, interrupcoes e estado da solicitacao.
 - **Separacao de arquivos compilados:** os diretorios `out-cliente` e `out-servidor` separam os resultados da compilacao para facilitar a execucao distribuida.
